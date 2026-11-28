@@ -614,8 +614,11 @@ input[readonly] {
             <tr><td class="label">أصل التمويل العقاري من البنك:</td><td class="value" id="outPrincipal">0 ريال</td></tr>
             <tr><td class="label">إجمالي أرباح المرابحة التراكمية:</td><td class="value" id="outTotalInterest">0 ريال</td></tr>
             <tr><td class="label">المجموع الكلي للالتزام (أصل + أرباح):</td><td class="value" id="outGrandTotal">0 ريال</td></tr>
-            <tr><td class="label">نسبة عبء الدين الإجمالية (DSR %):</td><td class="value" id="outDsr" style="color: var(--color-primary);">0%</td></tr>
-            <tr><td class="label">النقد الفوري المطلوب (سعي + رسوم + ضريبة):</td><td class="value" id="outHiddenCosts" style="color: var(--color-danger);">0 ريال</td></tr>
+            <tr>
+              <td class="label">نسبة عبء الدين الإجمالية (DSR % — حد التنبيه 35%):</td>
+              <td class="value" id="outDsr" style="color: var(--color-primary);">0%</td>
+            </tr>
+            <tr><td class="label">النقد الفوري المطلوب (سعي ورسوم وضريبة):</td><td class="value" id="outHiddenCosts" style="color: var(--color-danger);">0 ريال</td></tr>
           </table>
         </div>
       </div>
@@ -652,6 +655,8 @@ let baseCashDownValue = 0;
 const MIN_SERVICE_YEARS = 20;
 const BASE_HIJRI_YEAR = 1448;
 const BASE_HIJRI_MONTH = 6;
+const HIGH_DSR_THRESHOLD = 35;
+const NEAR_DSR_THRESHOLD = 30;
 
 const fieldIds = [
   'militaryRank', 'retireAgeInput',
@@ -773,11 +778,11 @@ function saveInputsToLocalStorage() {
   fieldIds.forEach(id => {
     data[id] = getElement(id).value;
   });
-  localStorage.setItem('realEstatePlannerDataV4', JSON.stringify(data));
+  localStorage.setItem('realEstatePlannerDataV5', JSON.stringify(data));
 }
 
 function loadInputsFromLocalStorage() {
-  const saved = localStorage.getItem('realEstatePlannerDataV4');
+  const saved = localStorage.getItem('realEstatePlannerDataV5');
   if (saved) {
     try {
       const data = JSON.parse(saved);
@@ -794,7 +799,7 @@ function loadInputsFromLocalStorage() {
 
 function clearSavedData() {
   if (confirm("هل ترغب في مسح المدخلات المحفوظة وتفريغ الحقول؟")) {
-    localStorage.removeItem('realEstatePlannerDataV4');
+    localStorage.removeItem('realEstatePlannerDataV5');
     location.reload();
   }
 }
@@ -855,7 +860,17 @@ function executeFinancialAnalysis() {
   const dsrPercentage = (totalMonthlyCommitment / salary) * 100;
   const netCashRemaining = salary - totalMonthlyCommitment;
 
-  const targetSafeInstallment = 5500;
+  const isHighDsr = dsrPercentage >= HIGH_DSR_THRESHOLD;
+  const isNearHighDsr = dsrPercentage >= NEAR_DSR_THRESHOLD && dsrPercentage < HIGH_DSR_THRESHOLD;
+  const dsrStatusText = isHighDsr
+    ? `مرتفع جداً (${dsrPercentage.toFixed(1)}% ≥ 35%)`
+    : isNearHighDsr
+      ? `قريب من حد 35% (${dsrPercentage.toFixed(1)}%)`
+      : `مريح ومعتدل (${dsrPercentage.toFixed(1)}% < 35%)`;
+
+  // الهندسة العكسية لسعر العقار المناسب بناءً على سقف 35% من الراتب (بعد خصم الالتزامات الحالية)
+  const maxAllowedByDsr = Math.max(0, (salary * (HIGH_DSR_THRESHOLD / 100)) - debts);
+  const targetSafeInstallment = Math.min(5500, maxAllowedByDsr);
   const safeTotalDebt = targetSafeInstallment * months;
   const safePrincipal = safeTotalDebt / (1 + (apr * (months / 12)));
   const recommendedPrice = safePrincipal + down;
@@ -884,10 +899,18 @@ function executeFinancialAnalysis() {
   const retireAlertEl = getElement('retireAlertBox');
   const hijriCardEl = getElement('hijriBlockCard');
   const hijriTextEl = getElement('outHijriDate');
+  const dsrEl = getElement('outDsr');
 
   hijriCardEl.classList.remove('alert-border-ok', 'alert-border-warn', 'alert-border-crit');
   retireAlertEl.className = 'retire-alert';
   retireAlertEl.innerHTML = '';
+
+  dsrEl.textContent = `${dsrPercentage.toFixed(1)}% — ${dsrStatusText}`;
+  dsrEl.style.color = isHighDsr
+    ? "var(--color-danger)"
+    : isNearHighDsr
+      ? "var(--color-warning)"
+      : "var(--color-success)";
 
   const retirementSalaryEst = salary * 0.70;
   const dsrAtRetirement = retirementSalaryEst > 0 ? (monthlyInstallment / retirementSalaryEst) * 100 : 0;
@@ -953,39 +976,30 @@ function executeFinancialAnalysis() {
   getElement('outPrincipal').textContent = formatCurrency(principal) + " ريال";
   getElement('outTotalInterest').textContent = formatCurrency(totalInterest) + " ريال";
   getElement('outGrandTotal').textContent = formatCurrency(grandTotal) + " ريال";
-  getElement('outDsr').textContent = dsrPercentage.toFixed(1) + "%";
   getElement('outHiddenCosts').textContent = formatCurrency(hiddenCostsTotal) + " ريال";
 
   const box = getElement('verdictBox');
   let textResult = "";
 
-  if (monthlyInstallment > 6000) {
+  if (isHighDsr || dsrPercentage > 60 || netCashRemaining < 3000) {
     box.className = "status-banner status-danger";
-    textResult = `❌ قرار حرج (تجاوز السقف الأعلى): القسط الشهري الحالي (${formatCurrency(monthlyInstallment)} ريال) تجاوز حاجز 6,000 ريال، وهذا يمثل عبئاً مالياً خطيراً ولا يُنصح به نهائياً.`;
+    textResult = `❌ قسط عالٍ جداً (عبء الدين ${dsrPercentage.toFixed(1)}%): نسبة عبء الدين بلغت 35% أو أعلى، مما يجعل القسط مرتفعاً جداً وضاغطاً على الميزانية؛ يُنصح بزيادة الدفعة الأولى أو تقليل سعر العقار لتخفيض النسبة.`;
   }
-  else if (monthlyInstallment > 5500) {
+  else if (isNearHighDsr) {
     box.className = "status-banner status-warning";
-    textResult = `⚠️ تنبيه مالي مقيد: القسط الحالي أعلى من 5,500 ريال. يُفضّل تعديل مدة العقد أو زيادة الدفعة ليكون القسط تحت عتبة 5,500 ريال لتأمين السيولة.`;
-  }
-  else if (dsrPercentage > 60 || netCashRemaining < 3000) {
-    box.className = "status-banner status-danger";
-    textResult = "قرار حرج (تجاوز حد الأمان الائتماني): نسبة الاستقطاع الكلية خانقة وتتجاوز خطوط الأمان، مما يهدد السيولة اليومية للأسرة.";
+    textResult = `⚠️ قسط قريب من حد 35% (عبء الدين ${dsrPercentage.toFixed(1)}%): نسبة عبء الدين تقترب من عتبة 35%، ويُفضّل إبقاء هامش أمان إضافي حتى لا يرتفع الضغط الشهري.`;
   }
   else if (overlapMonths > 0 && dsrAtRetirement > 65) {
     box.className = "status-banner status-danger";
-    textResult = `قرار حرج (تجاوز التقاعد بـ ${overlapMonths} شهر): ينتهي القسط (${hijriOutput}) بعد تقاعدك (${retireHijriOutput}) وسيلتهم حوالي ${dsrAtRetirement.toFixed(0)}% من المعاش التقاعدي التقديري!`;
+    textResult = `قرار حرج (تجاوز التقاعد بـ ${overlapMonths} شهر): رغم أن عبء الدين (${dsrPercentage.toFixed(1)}%) دون 35%، إلا أن القسط يمتد لما بعد التقاعد (${retireHijriOutput}) وسيستنزف نحو ${dsrAtRetirement.toFixed(0)}% من المعاش التقديري!`;
   }
-  else if (dsrPercentage <= 45 && overlapMonths <= 0 && netCashRemaining >= 4500) {
-    box.className = "status-banner status-safe";
-    textResult = "🟢 قرار معتمد (آمن ائتمانياً): ملفك المالي متزن، والقسط ضمن الحدود المستهدفة، وينتهي بالكامل قبل تاريخ التقاعد.";
-  }
-  else if (overlapMonths <= 0) {
-    box.className = "status-banner status-safe";
-    textResult = "🟢 قرار معتمد وآمن: القسط لا يتجاوز تاريخ التقاعد وينتهي بالكامل قبله.";
+  else if (overlapMonths > 0) {
+    box.className = "status-banner status-warning";
+    textResult = `⚠️ عبء الدين مريح (${dsrPercentage.toFixed(1)}% أقل من 35%)، لكن انتبه لتجاوز الأقساط تاريخ التقاعد بـ ${overlapMonths} شهر (ينتهي ${hijriOutput} مقابل تقاعد ${retireHijriOutput}).`;
   }
   else {
-    box.className = "status-banner status-warning";
-    textResult = `⚠️ قرار مشروط بالحذر: القسط يتجاوز تاريخ التقاعد بـ ${overlapMonths} شهر (ينتهي ${hijriOutput} مقابل تقاعد متوقع ${retireHijriOutput}).`;
+    box.className = "status-banner status-safe";
+    textResult = `🟢 قرار معتمد ومريح: عبء الدين منخفض ومعتدل (${dsrPercentage.toFixed(1)}% أقل من 35%)، والقسط ينتهي بالكامل قبل تاريخ التقاعد (${retireHijriOutput}).`;
   }
 
   box.innerHTML = `<strong>${textResult}</strong>`;
@@ -1005,7 +1019,7 @@ function executeFinancialAnalysis() {
     pnc: formatCurrency(principal) + " ريال",
     intr: formatCurrency(totalInterest) + " ريال",
     total: formatCurrency(grandTotal) + " ريال",
-    dsr: dsrPercentage.toFixed(1) + "%",
+    dsr: `${dsrPercentage.toFixed(1)}% (${dsrStatusText})`,
     hidden: formatCurrency(hiddenCostsTotal) + " ريال"
   };
 
@@ -1022,7 +1036,7 @@ function copyPureReportText() {
 ${cleanExportData.verdict}
 
 توصية حدود العقار:
-- سعر العقار المناسب والآمن لك: ${cleanExportData.recPrice} (ليكون قسطك في حدود 5500 ريال)
+- سعر العقار المناسب والآمن لك: ${cleanExportData.recPrice}
 - سعر العقار الحالي المدخل: ${cleanExportData.curPrice}
 
 المؤشرات الأساسية والتقاعد:
