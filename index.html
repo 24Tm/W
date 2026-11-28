@@ -633,7 +633,7 @@ input[readonly] {
             <tr><td class="label">إجمالي أرباح المرابحة التراكمية:</td><td class="value" id="outTotalInterest">0 ريال</td></tr>
             <tr><td class="label">المجموع الكلي للالتزام (أصل + أرباح):</td><td class="value" id="outGrandTotal">0 ريال</td></tr>
             <tr>
-              <td class="label">نسبة عبء الدين الإجمالية (DSR % — حد التنبيه 33%):</td>
+              <td class="label">نسبة عبء الدين الإجمالية (DSR % — طبيعي أقل من 35%):</td>
               <td class="value" id="outDsr" style="color: var(--color-primary);">0%</td>
             </tr>
             <tr><td class="label">النقد الفوري المطلوب (سعي ورسوم وضريبة):</td><td class="value" id="outHiddenCosts" style="color: var(--color-danger);">0 ريال</td></tr>
@@ -676,8 +676,7 @@ let baseCashDownValue = 0;
 const MIN_SERVICE_YEARS = 20;
 const BASE_HIJRI_YEAR = 1448;
 const BASE_HIJRI_MONTH = 6;
-const HIGH_DSR_THRESHOLD = 33;
-const NEAR_DSR_THRESHOLD = 28;
+const HIGH_DSR_THRESHOLD = 35;
 
 const fieldIds = [
   'militaryRank', 'retireAgeInput',
@@ -834,11 +833,11 @@ function saveInputsToLocalStorage() {
   fieldIds.forEach(id => {
     data[id] = getElement(id).value;
   });
-  localStorage.setItem('realEstatePlannerDataV7', JSON.stringify(data));
+  localStorage.setItem('realEstatePlannerDataV8', JSON.stringify(data));
 }
 
 function loadInputsFromLocalStorage() {
-  const saved = localStorage.getItem('realEstatePlannerDataV7');
+  const saved = localStorage.getItem('realEstatePlannerDataV8');
   if (saved) {
     try {
       const data = JSON.parse(saved);
@@ -855,7 +854,7 @@ function loadInputsFromLocalStorage() {
 
 function clearSavedData() {
   if (confirm("هل ترغب في مسح المدخلات المحفوظة وتفريغ الحقول؟")) {
-    localStorage.removeItem('realEstatePlannerDataV7');
+    localStorage.removeItem('realEstatePlannerDataV8');
     location.reload();
   }
 }
@@ -917,12 +916,9 @@ function executeFinancialAnalysis() {
   const netCashRemaining = salary - totalMonthlyCommitment;
 
   const isHighDsr = dsrPercentage >= HIGH_DSR_THRESHOLD;
-  const isNearHighDsr = dsrPercentage >= NEAR_DSR_THRESHOLD && dsrPercentage < HIGH_DSR_THRESHOLD;
   const dsrStatusText = isHighDsr
-    ? `مرتفع جداً (${dsrPercentage.toFixed(1)}% ≥ 33%)`
-    : isNearHighDsr
-      ? `قريب من حد 33% (${dsrPercentage.toFixed(1)}%)`
-      : `مريح ومعتدل (${dsrPercentage.toFixed(1)}% < 33%)`;
+    ? `مرتفع (${dsrPercentage.toFixed(1)}% ≥ 35%)`
+    : `طبيعي (${dsrPercentage.toFixed(1)}% أقل من 35%)`;
 
   const maxAllowedByDsr = Math.max(0, (salary * (HIGH_DSR_THRESHOLD / 100)) - debts);
   const targetSafeInstallment = Math.min(5500, maxAllowedByDsr);
@@ -961,11 +957,7 @@ function executeFinancialAnalysis() {
   retireAlertEl.innerHTML = '';
 
   dsrEl.textContent = `${dsrPercentage.toFixed(1)}% — ${dsrStatusText}`;
-  dsrEl.style.color = isHighDsr
-    ? "var(--color-danger)"
-    : isNearHighDsr
-      ? "var(--color-warning)"
-      : "var(--color-success)";
+  dsrEl.style.color = isHighDsr ? "var(--color-danger)" : "var(--color-success)";
 
   const retirementSalaryEst = salary * 0.70;
   const dsrAtRetirement = retirementSalaryEst > 0 ? (monthlyInstallment / retirementSalaryEst) * 100 : 0;
@@ -1038,23 +1030,19 @@ function executeFinancialAnalysis() {
 
   if (isHighDsr || dsrPercentage > 60 || netCashRemaining < 3000) {
     box.className = "status-banner status-danger";
-    textResult = `❌ قسط عالٍ جداً (عبء الدين ${dsrPercentage.toFixed(1)}%): نسبة عبء الدين بلغت 33% أو أعلى، مما يجعل القسط مرتفعاً جداً وضاغطاً على الميزانية؛ يُنصح بزيادة الدفعة الأولى أو تقليل سعر العقار لتخفيض النسبة.`;
-  }
-  else if (isNearHighDsr) {
-    box.className = "status-banner status-warning";
-    textResult = `⚠️ قسط قريب من حد 33% (عبء الدين ${dsrPercentage.toFixed(1)}%): نسبة عبء الدين تقترب من عتبة 33%، ويُفضّل إبقاء هامش أمان إضافي حتى لا يرتفع الضغط الشهري.`;
+    textResult = `❌ عبء الدين مرتفع (35% فأعلى — الحالي ${dsrPercentage.toFixed(1)}%): القسط أعلى من النطاق الطبيعي ويشكل ضغطاً على الميزانية؛ يُنصح بزيادة الدفعة الأولى أو تقليل سعر العقار.`;
   }
   else if (overlapMonths > 0 && dsrAtRetirement > 65) {
     box.className = "status-banner status-danger";
-    textResult = `قرار حرج (تجاوز التقاعد بـ ${overlapMonths} شهر): رغم أن عبء الدين (${dsrPercentage.toFixed(1)}%) دون 33%، إلا أن القسط يمتد لما بعد التقاعد (${retireHijriOutput}) وسيستنزف نحو ${dsrAtRetirement.toFixed(0)}% من المعاش التقديري!`;
+    textResult = `قرار حرج (تجاوز التقاعد بـ ${overlapMonths} شهر): رغم أن عبء الدين ضمن الطبيعي (${dsrPercentage.toFixed(1)}% أقل من 35%)، إلا أن القسط يمتد لما بعد التقاعد (${retireHijriOutput}) وسيستنزف نحو ${dsrAtRetirement.toFixed(0)}% من المعاش التقديري!`;
   }
   else if (overlapMonths > 0) {
     box.className = "status-banner status-warning";
-    textResult = `⚠️ عبء الدين مريح (${dsrPercentage.toFixed(1)}% أقل من 33%)، لكن انتبه لتجاوز الأقساط تاريخ التقاعد بـ ${overlapMonths} شهر (ينتهي ${hijriOutput} مقابل تقاعد ${retireHijriOutput}).`;
+    textResult = `⚠️ عبء الدين طبيعي (${dsrPercentage.toFixed(1)}% أقل من 35%)، لكن انتبه لتجاوز الأقساط تاريخ التقاعد بـ ${overlapMonths} شهر (ينتهي ${hijriOutput} مقابل تقاعد ${retireHijriOutput}).`;
   }
   else {
     box.className = "status-banner status-safe";
-    textResult = `🟢 قرار معتمد ومريح: عبء الدين منخفض ومعتدل (${dsrPercentage.toFixed(1)}% أقل من 33%)، والقسط ينتهي بالكامل قبل تاريخ التقاعد (${retireHijriOutput}).`;
+    textResult = `🟢 قرار معتمد وطبيعي: عبء الدين ضمن النطاق الطبيعي (${dsrPercentage.toFixed(1)}% أقل من 35%)، والقسط ينتهي بالكامل قبل تاريخ التقاعد (${retireHijriOutput}).`;
   }
 
   box.innerHTML = `<strong>${textResult}</strong>`;
