@@ -115,6 +115,21 @@ body {
   gap: 8px;
 }
 
+.toggle-table-btn {
+  background-color: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border-color);
+  color: var(--color-primary);
+  padding: 5px 11px;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.toggle-table-btn:hover {
+  background-color: rgba(56, 189, 248, 0.12);
+  border-color: var(--color-primary);
+}
+
 .section-subtitle {
   font-size: 12.5px;
   font-weight: 700;
@@ -418,6 +433,9 @@ input[readonly] {
   max-height: 240px;
   overflow-y: auto;
 }
+.table-wrapper.collapsed {
+  display: none;
+}
 .finance-table {
   width: 100%;
   border-collapse: collapse;
@@ -615,7 +633,7 @@ input[readonly] {
             <tr><td class="label">إجمالي أرباح المرابحة التراكمية:</td><td class="value" id="outTotalInterest">0 ريال</td></tr>
             <tr><td class="label">المجموع الكلي للالتزام (أصل + أرباح):</td><td class="value" id="outGrandTotal">0 ريال</td></tr>
             <tr>
-              <td class="label">نسبة عبء الدين الإجمالية (DSR % — حد التنبيه 35%):</td>
+              <td class="label">نسبة عبء الدين الإجمالية (DSR % — حد التنبيه 33%):</td>
               <td class="value" id="outDsr" style="color: var(--color-primary);">0%</td>
             </tr>
             <tr><td class="label">النقد الفوري المطلوب (سعي ورسوم وضريبة):</td><td class="value" id="outHiddenCosts" style="color: var(--color-danger);">0 ريال</td></tr>
@@ -623,8 +641,11 @@ input[readonly] {
         </div>
       </div>
 
-      <div class="panel-title" style="margin-top: 18px; font-size: 14px; margin-bottom: 8px; padding-bottom: 5px;">📅 جدول تفكيك المديونية السنوي</div>
-      <div class="table-wrapper">
+      <div class="panel-title" style="margin-top: 18px; font-size: 14px; margin-bottom: 8px; padding-bottom: 5px;">
+        <span>📅 جدول تفكيك المديونية السنوي</span>
+        <button id="toggleAmortizationBtn" class="toggle-table-btn" onclick="toggleAmortizationTable()">إخفاء الجدول</button>
+      </div>
+      <div id="amortizationWrapper" class="table-wrapper">
         <table class="finance-table">
           <thead>
             <tr>
@@ -655,8 +676,8 @@ let baseCashDownValue = 0;
 const MIN_SERVICE_YEARS = 20;
 const BASE_HIJRI_YEAR = 1448;
 const BASE_HIJRI_MONTH = 6;
-const HIGH_DSR_THRESHOLD = 35;
-const NEAR_DSR_THRESHOLD = 30;
+const HIGH_DSR_THRESHOLD = 33;
+const NEAR_DSR_THRESHOLD = 28;
 
 const fieldIds = [
   'militaryRank', 'retireAgeInput',
@@ -686,6 +707,13 @@ function getRankLabelText(rankVal, ageVal) {
   if (rankVal === '50_first') return `رقيب أول (${ageVal} سنة)`;
   if (rankVal === '52') return `رئيس رقباء (${ageVal} سنة)`;
   return `مخصص (${ageVal} سنة)`;
+}
+
+function toggleAmortizationTable() {
+  const wrapper = getElement('amortizationWrapper');
+  const btn = getElement('toggleAmortizationBtn');
+  const isHidden = wrapper.classList.toggle('collapsed');
+  btn.textContent = isHidden ? 'إظهار الجدول' : 'إخفاء الجدول';
 }
 
 function switchToResultsView() {
@@ -736,6 +764,33 @@ function syncRankRetirementAge() {
   executeFinancialAnalysis();
 }
 
+function setupHijriAutoAdvance() {
+  const groups = [
+    ['birthDay', 'birthMonth', 'birthYear'],
+    ['hireDay', 'hireMonth', 'hireYear']
+  ];
+
+  groups.forEach(([dayId, monthId, yearId]) => {
+    const dayEl = getElement(dayId);
+    const monthEl = getElement(monthId);
+    const yearEl = getElement(yearId);
+
+    dayEl.addEventListener('input', () => {
+      if (dayEl.value.length >= 2) {
+        monthEl.focus();
+        monthEl.select();
+      }
+    });
+
+    monthEl.addEventListener('input', () => {
+      if (monthEl.value.length >= 2) {
+        yearEl.focus();
+        yearEl.select();
+      }
+    });
+  });
+}
+
 function setupMask(id) {
   const el = getElement(id);
   if (!el || el.tagName === 'SELECT') return;
@@ -759,6 +814,7 @@ function setupMask(id) {
   });
 }
 fieldIds.forEach(setupMask);
+setupHijriAutoAdvance();
 
 function updateSliderSimulation(val) {
   const addedDown = parseFloat(val) || 0;
@@ -778,11 +834,11 @@ function saveInputsToLocalStorage() {
   fieldIds.forEach(id => {
     data[id] = getElement(id).value;
   });
-  localStorage.setItem('realEstatePlannerDataV5', JSON.stringify(data));
+  localStorage.setItem('realEstatePlannerDataV7', JSON.stringify(data));
 }
 
 function loadInputsFromLocalStorage() {
-  const saved = localStorage.getItem('realEstatePlannerDataV5');
+  const saved = localStorage.getItem('realEstatePlannerDataV7');
   if (saved) {
     try {
       const data = JSON.parse(saved);
@@ -799,7 +855,7 @@ function loadInputsFromLocalStorage() {
 
 function clearSavedData() {
   if (confirm("هل ترغب في مسح المدخلات المحفوظة وتفريغ الحقول؟")) {
-    localStorage.removeItem('realEstatePlannerDataV5');
+    localStorage.removeItem('realEstatePlannerDataV7');
     location.reload();
   }
 }
@@ -863,12 +919,11 @@ function executeFinancialAnalysis() {
   const isHighDsr = dsrPercentage >= HIGH_DSR_THRESHOLD;
   const isNearHighDsr = dsrPercentage >= NEAR_DSR_THRESHOLD && dsrPercentage < HIGH_DSR_THRESHOLD;
   const dsrStatusText = isHighDsr
-    ? `مرتفع جداً (${dsrPercentage.toFixed(1)}% ≥ 35%)`
+    ? `مرتفع جداً (${dsrPercentage.toFixed(1)}% ≥ 33%)`
     : isNearHighDsr
-      ? `قريب من حد 35% (${dsrPercentage.toFixed(1)}%)`
-      : `مريح ومعتدل (${dsrPercentage.toFixed(1)}% < 35%)`;
+      ? `قريب من حد 33% (${dsrPercentage.toFixed(1)}%)`
+      : `مريح ومعتدل (${dsrPercentage.toFixed(1)}% < 33%)`;
 
-  // الهندسة العكسية لسعر العقار المناسب بناءً على سقف 35% من الراتب (بعد خصم الالتزامات الحالية)
   const maxAllowedByDsr = Math.max(0, (salary * (HIGH_DSR_THRESHOLD / 100)) - debts);
   const targetSafeInstallment = Math.min(5500, maxAllowedByDsr);
   const safeTotalDebt = targetSafeInstallment * months;
@@ -983,23 +1038,23 @@ function executeFinancialAnalysis() {
 
   if (isHighDsr || dsrPercentage > 60 || netCashRemaining < 3000) {
     box.className = "status-banner status-danger";
-    textResult = `❌ قسط عالٍ جداً (عبء الدين ${dsrPercentage.toFixed(1)}%): نسبة عبء الدين بلغت 35% أو أعلى، مما يجعل القسط مرتفعاً جداً وضاغطاً على الميزانية؛ يُنصح بزيادة الدفعة الأولى أو تقليل سعر العقار لتخفيض النسبة.`;
+    textResult = `❌ قسط عالٍ جداً (عبء الدين ${dsrPercentage.toFixed(1)}%): نسبة عبء الدين بلغت 33% أو أعلى، مما يجعل القسط مرتفعاً جداً وضاغطاً على الميزانية؛ يُنصح بزيادة الدفعة الأولى أو تقليل سعر العقار لتخفيض النسبة.`;
   }
   else if (isNearHighDsr) {
     box.className = "status-banner status-warning";
-    textResult = `⚠️ قسط قريب من حد 35% (عبء الدين ${dsrPercentage.toFixed(1)}%): نسبة عبء الدين تقترب من عتبة 35%، ويُفضّل إبقاء هامش أمان إضافي حتى لا يرتفع الضغط الشهري.`;
+    textResult = `⚠️ قسط قريب من حد 33% (عبء الدين ${dsrPercentage.toFixed(1)}%): نسبة عبء الدين تقترب من عتبة 33%، ويُفضّل إبقاء هامش أمان إضافي حتى لا يرتفع الضغط الشهري.`;
   }
   else if (overlapMonths > 0 && dsrAtRetirement > 65) {
     box.className = "status-banner status-danger";
-    textResult = `قرار حرج (تجاوز التقاعد بـ ${overlapMonths} شهر): رغم أن عبء الدين (${dsrPercentage.toFixed(1)}%) دون 35%، إلا أن القسط يمتد لما بعد التقاعد (${retireHijriOutput}) وسيستنزف نحو ${dsrAtRetirement.toFixed(0)}% من المعاش التقديري!`;
+    textResult = `قرار حرج (تجاوز التقاعد بـ ${overlapMonths} شهر): رغم أن عبء الدين (${dsrPercentage.toFixed(1)}%) دون 33%، إلا أن القسط يمتد لما بعد التقاعد (${retireHijriOutput}) وسيستنزف نحو ${dsrAtRetirement.toFixed(0)}% من المعاش التقديري!`;
   }
   else if (overlapMonths > 0) {
     box.className = "status-banner status-warning";
-    textResult = `⚠️ عبء الدين مريح (${dsrPercentage.toFixed(1)}% أقل من 35%)، لكن انتبه لتجاوز الأقساط تاريخ التقاعد بـ ${overlapMonths} شهر (ينتهي ${hijriOutput} مقابل تقاعد ${retireHijriOutput}).`;
+    textResult = `⚠️ عبء الدين مريح (${dsrPercentage.toFixed(1)}% أقل من 33%)، لكن انتبه لتجاوز الأقساط تاريخ التقاعد بـ ${overlapMonths} شهر (ينتهي ${hijriOutput} مقابل تقاعد ${retireHijriOutput}).`;
   }
   else {
     box.className = "status-banner status-safe";
-    textResult = `🟢 قرار معتمد ومريح: عبء الدين منخفض ومعتدل (${dsrPercentage.toFixed(1)}% أقل من 35%)، والقسط ينتهي بالكامل قبل تاريخ التقاعد (${retireHijriOutput}).`;
+    textResult = `🟢 قرار معتمد ومريح: عبء الدين منخفض ومعتدل (${dsrPercentage.toFixed(1)}% أقل من 33%)، والقسط ينتهي بالكامل قبل تاريخ التقاعد (${retireHijriOutput}).`;
   }
 
   box.innerHTML = `<strong>${textResult}</strong>`;
