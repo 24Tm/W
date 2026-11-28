@@ -37,7 +37,6 @@ body {
   margin: 0 auto;
 }
 
-/* عنوان النظام السفلي والمباشر */
 .dashboard-title {
   font-size: 22px;
   font-weight: 700;
@@ -66,7 +65,6 @@ body {
   border-color: var(--color-danger);
 }
 
-/* تقسيم الشاشة إلى لوحتين متوازيتين */
 .dashboard-grid {
   display: grid;
   grid-template-columns: 1fr 1.25fr;
@@ -101,7 +99,17 @@ body {
   color: var(--text-main);
 }
 
-/* تنسيق المدخلات المنظم */
+.section-subtitle {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--color-primary);
+  margin: 10px 0 6px;
+  grid-column: span 2;
+}
+@media (max-width: 480px) {
+  .section-subtitle { grid-column: span 1; }
+}
+
 .form-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -137,8 +145,17 @@ input, select {
 input:focus, select:focus {
   border-color: var(--color-primary);
 }
+input[readonly] {
+  color: var(--color-primary);
+  background-color: rgba(15, 23, 42, 0.7);
+}
 
-/* شريط المحاكاة التفاعلي Slider */
+.hijri-date-inputs {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.4fr;
+  gap: 6px;
+}
+
 .slider-container {
   background-color: rgba(56, 189, 248, 0.05);
   border: 1px solid rgba(56, 189, 248, 0.2);
@@ -164,7 +181,6 @@ input:focus, select:focus {
   cursor: pointer;
 }
 
-/* الأزرار العملية */
 .btn-primary {
   width: 100%;
   background-color: #0284c7;
@@ -193,7 +209,6 @@ input:focus, select:focus {
 }
 .btn-secondary:hover { background-color: rgba(255,255,255,0.05); }
 
-/* لافتة عرض القرار النهائي المستقرة */
 .status-banner {
   padding: 14px;
   border-radius: 8px;
@@ -208,7 +223,6 @@ input:focus, select:focus {
 .status-warning { background-color: rgba(251, 191, 36, 0.1); color: var(--color-warning); border: 1px solid rgba(251, 191, 36, 0.3); }
 .status-danger { background-color: rgba(248, 113, 113, 0.1); color: var(--color-danger); border: 1px solid rgba(248, 113, 113, 0.3); }
 
-/* تنبيه التجاوز التقاعدي المخصص */
 .retire-alert {
   display: none;
   border-radius: 8px;
@@ -216,6 +230,13 @@ input:focus, select:focus {
   margin-bottom: 14px;
   font-size: 13px;
   line-height: 1.6;
+}
+.retire-alert.ok {
+  display: block;
+  background-color: rgba(74, 222, 128, 0.1);
+  border: 1px solid rgba(74, 222, 128, 0.4);
+  border-right: 4px solid var(--color-success);
+  color: #bbf7d0;
 }
 .retire-alert.warn {
   display: block;
@@ -246,9 +267,9 @@ input:focus, select:focus {
   border-radius: 999px;
   font-weight: 700;
   background-color: rgba(0, 0, 0, 0.25);
+  white-space: nowrap;
 }
 
-/* كتل الأرقام الثلاثية الرئيسية */
 .data-blocks-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -263,6 +284,10 @@ input:focus, select:focus {
   text-align: center;
   transition: border-color 0.2s, background-color 0.2s;
 }
+.data-block-item.alert-border-ok {
+  border-color: rgba(74, 222, 128, 0.55);
+  background-color: rgba(74, 222, 128, 0.05);
+}
 .data-block-item.alert-border-warn {
   border-color: rgba(251, 191, 36, 0.65);
   background-color: rgba(251, 191, 36, 0.06);
@@ -274,7 +299,6 @@ input:focus, select:focus {
 .data-block-item span { display: block; font-size: 11.5px; color: var(--text-muted); margin-bottom: 4px; }
 .data-block-item strong { display: block; font-size: 15px; color: #fff; }
 
-/* خارطة الطريق التقاعدية */
 .roadmap-box {
   background-color: var(--bg-main);
   border: 1px solid var(--border-color);
@@ -310,7 +334,6 @@ input:focus, select:focus {
 .badge-orange { background-color: rgba(251, 191, 36, 0.15); color: var(--color-warning); }
 .badge-red { background-color: rgba(248, 113, 113, 0.18); color: var(--color-danger); }
 
-/* جدول الحسابات المنظم */
 .data-table {
   width: 100%;
   border-collapse: collapse;
@@ -322,7 +345,6 @@ input:focus, select:focus {
 .data-table td.value { text-align: left; font-weight: 600; color: #fff; }
 .data-table td.label { color: var(--text-muted); }
 
-/* جدول الاستهلاك السنوي */
 .table-wrapper {
   overflow-x: auto;
   border: 1px solid var(--border-color);
@@ -365,6 +387,43 @@ input:focus, select:focus {
       <div class="panel-title">📥 إدخال معطيات الملف الائتماني</div>
       
       <div class="form-grid">
+        <div class="section-subtitle">🎖️ الرتبة العسكرية والبيانات الهجرية للتقاعد</div>
+
+        <div class="form-group">
+          <label>الرتبة العسكرية (أفراد)</label>
+          <select id="militaryRank" onchange="syncRankRetirementAge()">
+            <option value="50">رقيب (سن التقاعد 50 سنة)</option>
+            <option value="50_first">رقيب أول (سن التقاعد 50 سنة)</option>
+            <option value="52">رئيس رقباء (سن التقاعد 52 سنة)</option>
+            <option value="custom">سن تقاعد مخصص</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>سن التقاعد النظامي للرتبة (سنة)</label>
+          <input id="retireAgeInput" value="50" readonly />
+        </div>
+
+        <div class="form-group">
+          <label>تاريخ الميلاد بالهجري (يوم / شهر / سنة)</label>
+          <div class="hijri-date-inputs">
+            <input id="birthDay" placeholder="يوم" maxlength="2" />
+            <input id="birthMonth" placeholder="شهر" maxlength="2" />
+            <input id="birthYear" placeholder="1405" maxlength="4" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>تاريخ الالتحاق بالهجري (يوم / شهر / سنة)</label>
+          <div class="hijri-date-inputs">
+            <input id="hireDay" placeholder="يوم" maxlength="2" />
+            <input id="hireMonth" placeholder="شهر" maxlength="2" />
+            <input id="hireYear" placeholder="1428" maxlength="4" />
+          </div>
+        </div>
+
+        <div class="section-subtitle">🏠 بيانات العقار والتمويل</div>
+
         <div class="form-group full">
           <label>حالة الاستحقاق الضريبي للمسكن الأول</label>
           <select id="taxStatus">
@@ -399,17 +458,11 @@ input:focus, select:focus {
         </div>
 
         <div class="form-group">
-          <label>سنوات الخدمة المتبقية للتقاعد</label>
-          <input id="serviceYearsLeft" placeholder="15" />
-        </div>
-
-        <div class="form-group full">
           <label>معدل النسبة السنوية للمرابحة APR (%)</label>
           <input id="interestRateApr" placeholder="4.25" step="0.01" />
         </div>
       </div>
 
-      <!-- شريط المحاكاة الفوري لتخفيض القسط -->
       <div class="slider-container">
         <div class="slider-label">
           <span>⚡ محاكاة زيادة الدفعة الأولى كاش:</span>
@@ -425,10 +478,9 @@ input:focus, select:focus {
       <div class="panel-title">⚖️ نتائج القرار الاستشاري وتوصيات الحدود الآمنة</div>
 
       <div id="verdictBox" class="status-banner status-default">
-        الرجاء تعبئة البيانات والضغط على معالجة لتوليد القرار الاستشاري والمؤشرات.
+        أدخل الرتبة وتاريخ الميلاد وتاريخ الالتحاق بالهجري وبيانات التمويل لتوليد التحليل.
       </div>
 
-      <!-- تنبيه بصري ومفصل عند تجاوز مدة القسط لموعد التقاعد -->
       <div id="retireAlertBox" class="retire-alert"></div>
 
       <div class="data-blocks-grid">
@@ -446,11 +498,14 @@ input:focus, select:focus {
         </div>
       </div>
 
-      <!-- خارطة الطريق المالي والتقاعدي -->
       <div class="roadmap-box">
         <div class="roadmap-title">🗺️ خارطة الطريق والمحطات الزمنية (التقاعد والالتزام):</div>
         <div class="roadmap-step">
-          <span>المتبقي على التقاعد (حسب مدخلاتك):</span>
+          <span>الرتبة وسن التقاعد النظامي:</span>
+          <span id="rmRankAge" class="badge badge-blue">--</span>
+        </div>
+        <div class="roadmap-step">
+          <span>المتبقي على التقاعد الفعلي:</span>
           <span id="rmRetireTime" class="badge badge-blue">--</span>
         </div>
         <div class="roadmap-step">
@@ -462,7 +517,7 @@ input:focus, select:focus {
           <span id="rmLoanTime" class="badge badge-blue">--</span>
         </div>
         <div class="roadmap-step">
-          <span>وضع الالتزام عند خط التقاعد:</span>
+          <span>هل يتجاوز القسط تاريخ التقاعد؟</span>
           <span id="rmStatus" class="badge badge-green">--</span>
         </div>
       </div>
@@ -476,7 +531,7 @@ input:focus, select:focus {
         <tr><td class="label">إجمالي أرباح المرابحة التراكمية:</td><td class="value" id="outTotalInterest">0 ريال</td></tr>
         <tr><td class="label">المجموع الكلي للالتزام (أصل + أرباح):</td><td class="value" id="outGrandTotal">0 ريال</td></tr>
         <tr><td class="label">نسبة عبء الدين الإجمالية (DSR %):</td><td class="value" id="outDsr" style="color: var(--color-primary);">0%</td></tr>
-        <tr><td class="label">النقد الفوري المطلوب (سعي + رسوم + ضريبة):</td><td class="value" id="outHiddenCosts" style="color: var(--color-danger);">0 ريال</td></tr>
+        <tr><td class="label">النقد الفوري المطلوب (سعي ورسوم وضريبة):</td><td class="value" id="outHiddenCosts" style="color: var(--color-danger);">0 ريال</td></tr>
       </table>
 
       <button class="btn-secondary" onclick="copyPureReportText()">📋 نسخ التقرير المالي النظيف للمشاركة</button>
@@ -510,18 +565,71 @@ input:focus, select:focus {
 let cleanExportData = null;
 let baseCashDownValue = 0;
 
-const fieldIds = ['taxStatus', 'propValue', 'cashDown', 'userSalary', 'userDebts', 'loanMonthsDuration', 'serviceYearsLeft', 'interestRateApr'];
+// الحد الأدنى لسنوات الخدمة المحتسبة للتقاعد العسكري
+const MIN_SERVICE_YEARS = 20;
+
+// التاريخ الهجري المرجعي الحالي (2026-11-28 م ≈ جمادى الآخرة 1448 هـ)
+const BASE_HIJRI_YEAR = 1448;
+const BASE_HIJRI_MONTH = 6;
+
+const fieldIds = [
+  'militaryRank', 'retireAgeInput',
+  'birthDay', 'birthMonth', 'birthYear',
+  'hireDay', 'hireMonth', 'hireYear',
+  'taxStatus', 'propValue', 'cashDown',
+  'userSalary', 'userDebts', 'loanMonthsDuration', 'interestRateApr'
+];
 
 const getElement = id => document.getElementById(id);
 function parseInputNumber(val) { return parseFloat(String(val).replace(/,/g, '')) || 0; }
 function formatCurrency(val) { return Math.round(val).toLocaleString('en-US'); }
+
+function toTotalHijriMonths(year, month) {
+  return (year * 12) + (month - 1);
+}
+
+function formatHijriYearMonth(totalMonths) {
+  const safeMonths = Math.max(0, Math.round(totalMonths));
+  const y = Math.floor(safeMonths / 12);
+  const m = (safeMonths % 12) + 1;
+  return `${String(m).padStart(2, '0')} / ${y} هـ`;
+}
+
+function getRankLabelText(rankVal, ageVal) {
+  if (rankVal === '50') return `رقيب (${ageVal} سنة)`;
+  if (rankVal === '50_first') return `رقيب أول (${ageVal} سنة)`;
+  if (rankVal === '52') return `رئيس رقباء (${ageVal} سنة)`;
+  return `مخصص (${ageVal} سنة)`;
+}
+
+function syncRankRetirementAge() {
+  const rankSel = getElement('militaryRank');
+  const ageInput = getElement('retireAgeInput');
+  const val = rankSel.value;
+
+  if (val === '52') {
+    ageInput.value = '52';
+    ageInput.readOnly = true;
+  } else if (val === '50' || val === '50_first') {
+    ageInput.value = '50';
+    ageInput.readOnly = true;
+  } else {
+    ageInput.readOnly = false;
+  }
+  saveInputsToLocalStorage();
+  executeFinancialAnalysis();
+}
 
 function setupMask(id) {
   const el = getElement(id);
   if (!el || el.tagName === 'SELECT') return;
   el.addEventListener('input', () => {
     let num = el.value.replace(/[^0-9.]/g, '');
-    if (id !== 'interestRateApr') {
+    if (id === 'interestRateApr') {
+      el.value = num;
+    } else if (['retireAgeInput', 'birthDay', 'birthMonth', 'birthYear', 'hireDay', 'hireMonth', 'hireYear'].includes(id)) {
+      el.value = num.replace(/[^0-9]/g, '');
+    } else {
       num = num.replace(/[^0-9]/g, '');
       el.value = num.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
     }
@@ -536,7 +644,6 @@ function setupMask(id) {
 }
 fieldIds.forEach(setupMask);
 
-// ميزة المحاكاة التفاعلية بالشريط Slider
 function updateSliderSimulation(val) {
   const addedDown = parseFloat(val) || 0;
   getElement('sliderValueText').textContent = "+" + formatCurrency(addedDown) + " ريال";
@@ -555,17 +662,19 @@ function saveInputsToLocalStorage() {
   fieldIds.forEach(id => {
     data[id] = getElement(id).value;
   });
-  localStorage.setItem('realEstatePlannerData', JSON.stringify(data));
+  localStorage.setItem('realEstatePlannerDataV3', JSON.stringify(data));
 }
 
 function loadInputsFromLocalStorage() {
-  const saved = localStorage.getItem('realEstatePlannerData');
+  const saved = localStorage.getItem('realEstatePlannerDataV3');
   if (saved) {
     try {
       const data = JSON.parse(saved);
       fieldIds.forEach(id => {
         if (data[id] !== undefined) getElement(id).value = data[id];
       });
+      const rankVal = getElement('militaryRank').value;
+      getElement('retireAgeInput').readOnly = (rankVal !== 'custom');
       baseCashDownValue = parseInputNumber(getElement('cashDown').value);
       executeFinancialAnalysis();
     } catch(e) {}
@@ -574,7 +683,7 @@ function loadInputsFromLocalStorage() {
 
 function clearSavedData() {
   if (confirm("هل ترغب في مسح المدخلات المحفوظة وتفريغ الحقول؟")) {
-    localStorage.removeItem('realEstatePlannerData');
+    localStorage.removeItem('realEstatePlannerDataV3');
     location.reload();
   }
 }
@@ -584,18 +693,48 @@ window.addEventListener('DOMContentLoaded', loadInputsFromLocalStorage);
 function executeFinancialAnalysis() {
   saveInputsToLocalStorage();
 
+  const rankVal = getElement('militaryRank').value;
+  const retireAgeYears = parseInputNumber(getElement('retireAgeInput').value) || 50;
+
+  const bDay = parseInputNumber(getElement('birthDay').value) || 1;
+  const bMonth = Math.min(12, Math.max(1, parseInputNumber(getElement('birthMonth').value) || 1));
+  const bYear = parseInputNumber(getElement('birthYear').value);
+
+  const hDay = parseInputNumber(getElement('hireDay').value) || 1;
+  const hMonth = Math.min(12, Math.max(1, parseInputNumber(getElement('hireMonth').value) || 1));
+  const hYear = parseInputNumber(getElement('hireYear').value);
+
   const taxStatus = getElement('taxStatus').value;
   const price = parseInputNumber(getElement('propValue').value);
   const down = parseInputNumber(getElement('cashDown').value);
   const salary = parseInputNumber(getElement('userSalary').value);
   const debts = parseInputNumber(getElement('userDebts').value);
   const months = parseInputNumber(getElement('loanMonthsDuration').value);
-  const serviceYears = parseInputNumber(getElement('serviceYearsLeft').value);
   const apr = parseFloat(getElement('interestRateApr').value) / 100 || 0;
 
-  if (!price || !salary || !months || !serviceYears) {
+  if (!price || !salary || !months || !bYear || !hYear) {
     return;
   }
+
+  // حساب موعد التقاعد النظامي من تاريخ الميلاد + سن الرتبة (مع مراعاة حد الخدمة الأدنى)
+  const birthTotalMonths = toTotalHijriMonths(bYear, bMonth);
+  const hireTotalMonths = toTotalHijriMonths(hYear, hMonth);
+  const currentTotalMonths = toTotalHijriMonths(BASE_HIJRI_YEAR, BASE_HIJRI_MONTH);
+
+  const ageRetirementMonths = birthTotalMonths + (retireAgeYears * 12);
+  const minServiceMonths = hireTotalMonths + (MIN_SERVICE_YEARS * 12);
+  const retireTotalMonths = Math.max(ageRetirementMonths, minServiceMonths);
+
+  const retireMonthsLeft = retireTotalMonths - currentTotalMonths;
+  const totalLoanMonths = Math.round(months);
+  const loanEndTotalMonths = currentTotalMonths + totalLoanMonths;
+
+  // الفارق بالشهور: موجب يعني تجاوز تاريخ التقاعد، صفر أو سالب يعني ينتهي قبل أو عند التقاعد
+  const overlapMonths = loanEndTotalMonths - retireTotalMonths;
+
+  const hijriOutput = formatHijriYearMonth(loanEndTotalMonths);
+  const retireHijriOutput = formatHijriYearMonth(retireTotalMonths);
+  const rankDisplay = getRankLabelText(rankVal, retireAgeYears);
 
   // العمليات المحاسبية الأساسية
   const principal = price - down;
@@ -617,68 +756,49 @@ function executeFinancialAnalysis() {
   const brokerCost = price * 0.025;
   const adminCost = 5000;
   const hiddenCostsTotal = taxCost + brokerCost + adminCost;
-
   const loanYears = months / 12;
-  
-  // حساب التواريخ الهجرية لنهاية الأقساط والتقاعد لكل مستخدم
-  const baseHijriYear = 1448;
-  const baseHijriMonth = 6; 
-  const totalCurrentMonths = (baseHijriYear * 12) + (baseHijriMonth - 1);
 
-  const totalLoanMonths = Math.round(months);
-  const retireMonthsLeft = Math.max(0, Math.round(serviceYears * 12));
-  const overlapMonths = totalLoanMonths - retireMonthsLeft;
+  let retireTimeLabel = "";
+  if (retireMonthsLeft <= 0) {
+    retireTimeLabel = "بلغ سن التقاعد";
+  } else {
+    const rYears = Math.floor(retireMonthsLeft / 12);
+    const rMonths = retireMonthsLeft % 12;
+    retireTimeLabel = `${rYears} سنة و ${rMonths} أشهر`;
+  }
 
-  const targetTotalMonths = totalCurrentMonths + totalLoanMonths;
-  const endHijriYear = Math.floor(targetTotalMonths / 12);
-  const endHijriMonth = (targetTotalMonths % 12) + 1;
-  const hijriOutput = `${String(endHijriMonth).padStart(2, '0')} / ${endHijriYear} هـ`;
-
-  const retireTotalMonths = totalCurrentMonths + retireMonthsLeft;
-  const retireHijriYear = Math.floor(retireTotalMonths / 12);
-  const retireHijriMonth = (retireTotalMonths % 12) + 1;
-  const retireHijriOutput = `${String(retireHijriMonth).padStart(2, '0')} / ${retireHijriYear} هـ`;
-
-  const retireYearsVal = Math.floor(retireMonthsLeft / 12);
-  const retireMRem = retireMonthsLeft % 12;
-  const overlapYearsVal = Math.floor(Math.max(0, overlapMonths) / 12);
-  const overlapMonthsRem = Math.max(0, overlapMonths) % 12;
-
-  const retirementSalaryEst = salary * 0.70;
-  const dsrAtRetirement = retirementSalaryEst > 0 ? (monthlyInstallment / retirementSalaryEst) * 100 : 0;
-  const remainingDebtAtRetirement = Math.max(0, overlapMonths) * monthlyInstallment;
-
-  // تحديث بيانات خارطة الطريق
-  getElement('rmRetireTime').textContent = `${retireYearsVal} سنة و ${retireMRem} أشهر`;
+  getElement('rmRankAge').textContent = rankDisplay;
+  getElement('rmRetireTime').textContent = retireTimeLabel;
   getElement('rmRetireDate').textContent = retireHijriOutput;
-  getElement('rmLoanTime').textContent = `${Math.floor(months / 12)} سنة و ${months % 12} أشهر`;
+  getElement('rmLoanTime').textContent = `${Math.floor(totalLoanMonths / 12)} سنة و ${totalLoanMonths % 12} أشهر`;
 
   const rmStatusEl = getElement('rmStatus');
   const retireAlertEl = getElement('retireAlertBox');
   const hijriCardEl = getElement('hijriBlockCard');
   const hijriTextEl = getElement('outHijriDate');
 
-  hijriCardEl.classList.remove('alert-border-warn', 'alert-border-crit');
+  hijriCardEl.classList.remove('alert-border-ok', 'alert-border-warn', 'alert-border-crit');
   retireAlertEl.className = 'retire-alert';
   retireAlertEl.innerHTML = '';
 
-  let overlapSummaryText = "ينتهي قبل التقاعد";
+  const retirementSalaryEst = salary * 0.70;
+  const dsrAtRetirement = retirementSalaryEst > 0 ? (monthlyInstallment / retirementSalaryEst) * 100 : 0;
 
-  if (overlapMonths <= 0) {
-    rmStatusEl.textContent = "ينتهي العقد بالكامل قبل التقاعد 🟢";
-    rmStatusEl.className = "badge badge-green";
-    hijriTextEl.style.color = "var(--color-success)";
-    overlapSummaryText = `ينتهي قبل التقاعد بـ ${Math.abs(overlapMonths)} شهر`;
-  } else {
+  let overlapSummaryText = "";
+
+  if (overlapMonths > 0) {
+    const ovYears = Math.floor(overlapMonths / 12);
+    const ovRemMonths = overlapMonths % 12;
+    const durationText = ovYears > 0
+      ? `${overlapMonths} شهر (${ovYears} سنة و ${ovRemMonths} أشهر)`
+      : `${overlapMonths} شهر`;
+    const remainingDebtAfterRetire = overlapMonths * monthlyInstallment;
     const isCritical = dsrAtRetirement > 65 || overlapMonths > 60;
     const severityClass = isCritical ? 'crit' : 'warn';
-    const durationLabel = overlapYearsVal > 0
-      ? `${overlapMonths} شهر (${overlapYearsVal} سنة و ${overlapMonthsRem} أشهر)`
-      : `${overlapMonths} شهر`;
 
-    overlapSummaryText = `تجاوز التقاعد بـ ${overlapMonths} شهر (حتى ${hijriOutput})`;
+    overlapSummaryText = `نعم — يتجاوز تاريخ التقاعد بـ ${overlapMonths} شهر (تقاعد ${rankDisplay} في ${retireHijriOutput}، نهاية القسط ${hijriOutput})`;
 
-    rmStatusEl.textContent = `يمتد ${overlapMonths} شهر بعد التقاعد ${isCritical ? '🔴' : '⚠️'}`;
+    rmStatusEl.textContent = `نعم، يتجاوز بـ ${overlapMonths} شهر ${isCritical ? '🔴' : '⚠️'}`;
     rmStatusEl.className = isCritical ? "badge badge-red" : "badge badge-orange";
 
     hijriCardEl.classList.add(isCritical ? 'alert-border-crit' : 'alert-border-warn');
@@ -687,18 +807,36 @@ function executeFinancialAnalysis() {
     retireAlertEl.classList.add(severityClass);
     retireAlertEl.innerHTML = `
       <div class="retire-alert-title">
-        <span>${isCritical ? '🚨 تنبيه خطر: تجاوز فترة التقاعد بوضوح' : '⚠️ تنبيه: الأقساط تستمر بعد تاريخ التقاعد'}</span>
-        <span class="retire-alert-pill">+${overlapMonths} شهر بعد التقاعد</span>
+        <span>${isCritical ? '🚨 تنبيه خطر: القسط يتجاوز تاريخ التقاعد بوضوح' : '⚠️ تنبيه: القسط يتجاوز تاريخ التقاعد'}</span>
+        <span class="retire-alert-pill">تجاوز +${overlapMonths} شهر</span>
       </div>
       <div>
-        مدة التمويل تتجاوز موعد تقاعدك المتوقع (<strong>${retireHijriOutput}</strong>) بمقدار <strong>${durationLabel}</strong>، لينتهي القسط في <strong>${hijriOutput}</strong>.
-        خلال فترة ما بعد التقاعد، سيُقتطع قسط قدره <strong>${formatCurrency(monthlyInstallment)} ريال</strong> شهرياً (ما يعادل <strong>${dsrAtRetirement.toFixed(0)}%</strong> من معاش تقاعدي تقديري 70%، بإجمالي <strong>${formatCurrency(remainingDebtAtRetirement)} ريال</strong>).
-        يُفضّل تقليص مدة التمويل أو زيادة الدفعة الأولى لإنهاء العقد قبل التقاعد.
+        بناءً على رتبة <strong>${rankDisplay}</strong>، موعد التقاعد المتوقع هو <strong>${retireHijriOutput}</strong>، بينما ينتهي سداد القسط في <strong>${hijriOutput}</strong>، أي أن العقد يتجاوز تاريخ التقاعد بمقدار <strong>${durationText}</strong>.
+        سيستمر خصم قسط قدره <strong>${formatCurrency(monthlyInstallment)} ريال</strong> شهرياً بعد التقاعد (ما يمثل <strong>${dsrAtRetirement.toFixed(0)}%</strong> من معاش تقاعدي تقديري 70%، بإجمالي <strong>${formatCurrency(remainingDebtAfterRetire)} ريال</strong>).
+      </div>
+    `;
+  } else {
+    const aheadMonths = Math.abs(overlapMonths);
+    overlapSummaryText = `لا — لا يتجاوز تاريخ التقاعد (ينتهي قبل التقاعد بـ ${aheadMonths} شهر)`;
+
+    rmStatusEl.textContent = `لا، ينتهي قبل التقاعد بـ ${aheadMonths} شهر 🟢`;
+    rmStatusEl.className = "badge badge-green";
+
+    hijriCardEl.classList.add('alert-border-ok');
+    hijriTextEl.style.color = "var(--color-success)";
+
+    retireAlertEl.classList.add('ok');
+    retireAlertEl.innerHTML = `
+      <div class="retire-alert-title">
+        <span>🟢 آمن زمنياً: القسط لا يتجاوز تاريخ التقاعد</span>
+        <span class="retire-alert-pill">ينتهي قبل التقاعد بـ ${aheadMonths} شهر</span>
+      </div>
+      <div>
+        ينتهي سداد الأقساط في <strong>${hijriOutput}</strong> قبل موعد التقاعد المتوقع لرتبة <strong>${rankDisplay}</strong> في <strong>${retireHijriOutput}</strong>.
       </div>
     `;
   }
 
-  // إسقاط المخرجات على اللوحة
   getElement('outInstallment').textContent = formatCurrency(monthlyInstallment) + " ريال";
   getElement('outNetCash').textContent = formatCurrency(netCashRemaining) + " ريال";
   getElement('outHijriDate').textContent = hijriOutput;
@@ -710,7 +848,6 @@ function executeFinancialAnalysis() {
   getElement('outDsr').textContent = dsrPercentage.toFixed(1) + "%";
   getElement('outHiddenCosts').textContent = formatCurrency(hiddenCostsTotal) + " ريال";
 
-  // إدارة نظام التنبيهات
   const box = getElement('verdictBox');
   let textResult = "";
 
@@ -720,7 +857,7 @@ function executeFinancialAnalysis() {
   }
   else if (monthlyInstallment > 5500) {
     box.className = "status-banner status-warning";
-    textResult = `⚠️ تنبيه مالي مقيد: القسط الحالي أعلى من 5,500 ريال. نرى بأن هذا الالتزام مرتفع جداً، ويُفضّل بشدة تعديل مدة العقد أو زيادة الدفعة ليكون القسط تحت عتبة 5,500 ريال لتأمين السيولة.`;
+    textResult = `⚠️ تنبيه مالي مقيد: القسط الحالي أعلى من 5,500 ريال. يُفضّل تعديل مدة العقد أو زيادة الدفعة ليكون القسط تحت عتبة 5,500 ريال لتأمين السيولة.`;
   }
   else if (dsrPercentage > 60 || netCashRemaining < 3000) {
     box.className = "status-banner status-danger";
@@ -728,19 +865,19 @@ function executeFinancialAnalysis() {
   }
   else if (overlapMonths > 0 && dsrAtRetirement > 65) {
     box.className = "status-banner status-danger";
-    textResult = `قرار حرج (مخاطر تقاعدية داهمة): العقد يمتد لـ ${overlapMonths} شهر بعد تقاعدك، وسيلتهم حوالي ${dsrAtRetirement.toFixed(0)}% من معاشك التقاعدي المخفض!`;
+    textResult = `قرار حرج (تجاوز التقاعد بـ ${overlapMonths} شهر): ينتهي القسط (${hijriOutput}) بعد تقاعدك (${retireHijriOutput}) وسيلتهم حوالي ${dsrAtRetirement.toFixed(0)}% من المعاش التقاعدي التقديري!`;
   }
   else if (dsrPercentage <= 45 && overlapMonths <= 0 && netCashRemaining >= 4500) {
     box.className = "status-banner status-safe";
-    textResult = "🟢 قرار معتمد (آمن ائتمانياً): ملفك المالي متزن، والقسط ضمن الحدود المستهدفة والمريحة للأسرة، وينتهي بالكامل قبل أو عند التقاعد.";
+    textResult = "🟢 قرار معتمد (آمن ائتمانياً): ملفك المالي متزن، والقسط ضمن الحدود المستهدفة، وينتهي بالكامل قبل تاريخ التقاعد.";
   }
   else if (overlapMonths <= 0) {
     box.className = "status-banner status-safe";
-    textResult = "🟢 قرار معتمد وآمن: الأقساط ممتازة وتنتهي بالكامل قبل بلوغك سن التقاعد النظامي.";
+    textResult = "🟢 قرار معتمد وآمن: القسط لا يتجاوز تاريخ التقاعد وينتهي بالكامل قبله.";
   }
   else {
     box.className = "status-banner status-warning";
-    textResult = `⚠️ قرار مشروط بالحذر: الخطة دفترياً مقبولة والأقساط ممتازة وتحت الـ 5,500 ريال، لكن احذر من امتداد الالتزام لـ ${overlapMonths} شهر بعد التقاعد.`;
+    textResult = `⚠️ قرار مشروط بالحذر: القسط يتجاوز تاريخ التقاعد بـ ${overlapMonths} شهر (ينتهي ${hijriOutput} مقابل تقاعد متوقع ${retireHijriOutput}).`;
   }
 
   box.innerHTML = `<strong>${textResult}</strong>`;
@@ -751,8 +888,11 @@ function executeFinancialAnalysis() {
     curPrice: formatCurrency(price) + " ريال",
     inst: formatCurrency(monthlyInstallment) + " ريال",
     cash: formatCurrency(netCashRemaining) + " ريال",
-    hijri: hijriOutput,
+    rankInfo: rankDisplay,
+    birthHijri: `${String(bDay).padStart(2, '0')}/${String(bMonth).padStart(2, '0')}/${bYear} هـ`,
+    hireHijri: `${String(hDay).padStart(2, '0')}/${String(hMonth).padStart(2, '0')}/${hYear} هـ`,
     retireDate: retireHijriOutput,
+    hijri: hijriOutput,
     overlapInfo: overlapSummaryText,
     pnc: formatCurrency(principal) + " ريال",
     intr: formatCurrency(totalInterest) + " ريال",
@@ -765,7 +905,7 @@ function executeFinancialAnalysis() {
 }
 
 function copyPureReportText() {
-  if (!cleanExportData) { alert("يرجى إجراء الحسابات أولاً."); return; }
+  if (!cleanExportData) { alert("يرجى إدخال البيانات وإجراء الحسابات أولاً."); return; }
 
   const textReport = 
 `تقرير القرار الاستشاري المالي العقاري
@@ -777,12 +917,15 @@ ${cleanExportData.verdict}
 - سعر العقار المناسب والآمن لك: ${cleanExportData.recPrice} (ليكون قسطك في حدود 5500 ريال)
 - سعر العقار الحالي المدخل: ${cleanExportData.curPrice}
 
-المؤشرات الأساسية:
+المؤشرات الأساسية والتقاعد:
 - القسط الشهري الجديد: ${cleanExportData.inst}
 - الفائض المالي المعيشي المتبقي: ${cleanExportData.cash}
+- الرتبة وسن التقاعد: ${cleanExportData.rankInfo}
+- تاريخ الميلاد الهجري: ${cleanExportData.birthHijri}
+- تاريخ الالتحاق الهجري: ${cleanExportData.hireHijri}
 - التاريخ الهجري المتوقع للتقاعد: ${cleanExportData.retireDate}
 - تاريخ انتهاء القسط الهجري: ${cleanExportData.hijri}
-- مقارنة القسط بالتقاعد: ${cleanExportData.overlapInfo}
+- هل يتجاوز القسط تاريخ التقاعد؟ ${cleanExportData.overlapInfo}
 
 تفاصيل وهيكلة التمويل الكلية:
 - أصل التمويل العقاري المطلوب: ${cleanExportData.pnc}
