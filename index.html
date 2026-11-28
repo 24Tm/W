@@ -375,7 +375,7 @@ input:focus, select:focus {
       <div class="roadmap-box">
         <div class="roadmap-title">🗺️ خارطة الطريق والمحطات الزمنية (التقاعد والالتزام):</div>
         <div class="roadmap-step">
-          <span>المتبقي على التقاعد النظامي (1456/03 هـ):</span>
+          <span>المتبقي على التقاعد (حسب مدخلاتك):</span>
           <span id="rmRetireTime" class="badge badge-blue">--</span>
         </div>
         <div class="roadmap-step">
@@ -541,23 +541,20 @@ function executeFinancialAnalysis() {
 
   const loanYears = months / 12;
   
-  // حساب تواريخ النهاية بالشهور الهجرية
+  // حساب تاريخ نهاية الأقساط بالشهور الهجرية
   const baseHijriYear = 1448;
   const baseHijriMonth = 6; 
   const totalCurrentMonths = (baseHijriYear * 12) + (baseHijriMonth - 1);
   const targetTotalMonths = totalCurrentMonths + Math.round(months);
   const endHijriYear = Math.floor(targetTotalMonths / 12);
   const endHijriMonth = (targetTotalMonths % 12) + 1;
-
-  // التقاعد عند شهر 3 سنة 1456 هـ
-  const retirementHijriMonths = (1456 * 12) + (3 - 1);
-  const loanEndHijriMonths = (endHijriYear * 12) + (endHijriMonth - 1);
-  
-  const overlapMonths = loanEndHijriMonths - retirementHijriMonths; 
   const hijriOutput = `${String(endHijriMonth).padStart(2, '0')} / ${endHijriYear} هـ`;
 
-  // تحديث بيانات خارطة الطريق
-  const retireMonthsLeft = retirementHijriMonths - totalCurrentMonths;
+  // حساب التقاعد بشكل مستقل لكل مستخدم بناءً على سنوات الخدمة المتبقية المدخلة
+  const totalLoanMonths = Math.round(months);
+  const retireMonthsLeft = Math.max(0, Math.round(serviceYears * 12));
+  const overlapMonths = totalLoanMonths - retireMonthsLeft;
+
   const retireYearsVal = Math.floor(retireMonthsLeft / 12);
   const retireMRem = retireMonthsLeft % 12;
 
