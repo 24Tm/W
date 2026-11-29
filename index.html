@@ -179,6 +179,7 @@ input:focus, select:focus {
 input[readonly] {
   color: var(--color-primary);
   background-color: rgba(15, 23, 42, 0.7);
+  cursor: not-allowed;
 }
 
 .hijri-date-inputs {
@@ -538,11 +539,19 @@ input[readonly] {
         </div>
 
         <div class="form-group">
-          <label>مدة عقد التمويل (بالأشهر)</label>
-          <input id="loanMonthsDuration" placeholder="240" />
+          <label>هل العقد ممتد؟</label>
+          <select id="contractExtensionMode" onchange="handleContractModeChange()">
+            <option value="non_extended">غير ممتد — يحسب الأشهر تلقائياً حتى التقاعد</option>
+            <option value="extended">ممتد — إدخال عدد الأشهر يدوياً</option>
+          </select>
         </div>
 
         <div class="form-group">
+          <label id="loanMonthsLabel">مدة عقد التمويل التلقائية (بالأشهر)</label>
+          <input id="loanMonthsDuration" placeholder="240" readonly />
+        </div>
+
+        <div class="form-group full">
           <label>معدل النسبة السنوية للمرابحة APR (%)</label>
           <input id="interestRateApr" placeholder="4.25" step="0.01" />
         </div>
@@ -615,7 +624,7 @@ input[readonly] {
               <span id="rmLoanTime" class="badge badge-blue">--</span>
             </div>
             <div class="roadmap-step">
-              <span>هل يتجاوز القسط تاريخ التقاعد؟</span>
+              <span>علاقة نهاية القسط بتاريخ التقاعد:</span>
               <span id="rmStatus" class="badge badge-green">--</span>
             </div>
           </div>
@@ -683,7 +692,7 @@ const fieldIds = [
   'birthDay', 'birthMonth', 'birthYear',
   'hireDay', 'hireMonth', 'hireYear',
   'taxStatus', 'propValue', 'cashDown',
-  'userSalary', 'userDebts', 'loanMonthsDuration', 'interestRateApr'
+  'userSalary', 'userDebts', 'contractExtensionMode', 'loanMonthsDuration', 'interestRateApr'
 ];
 
 const getElement = id => document.getElementById(id);
@@ -708,6 +717,62 @@ function getRankLabelText(rankVal, ageVal) {
   return `مخصص (${ageVal} سنة)`;
 }
 
+function computeRetirementTotalMonths() {
+  const retireAgeYears = parseInputNumber(getElement('retireAgeInput').value) || 50;
+  const bMonth = Math.min(12, Math.max(1, parseInputNumber(getElement('birthMonth').value) || 1));
+  const bYear = parseInputNumber(getElement('birthYear').value);
+  const hMonth = Math.min(12, Math.max(1, parseInputNumber(getElement('hireMonth').value) || 1));
+  const hYear = parseInputNumber(getElement('hireYear').value);
+
+  if (!bYear || !hYear) return null;
+
+  const birthTotalMonths = toTotalHijriMonths(bYear, bMonth);
+  const hireTotalMonths = toTotalHijriMonths(hYear, hMonth);
+
+  const ageRetirementMonths = birthTotalMonths + (retireAgeYears * 12);
+  const minServiceMonths = hireTotalMonths + (MIN_SERVICE_YEARS * 12);
+  return Math.max(ageRetirementMonths, minServiceMonths);
+}
+
+function syncAutomaticLoanMonths(forceUpdate = false) {
+  const mode = getElement('contractExtensionMode').value;
+  const monthsInput = getElement('loanMonthsDuration');
+  const labelEl = getElement('loanMonthsLabel');
+
+  if (mode === 'extended') {
+    monthsInput.readOnly = false;
+    labelEl.textContent = "مدة عقد التمويل الممتد (بالأشهر)";
+    return;
+  }
+
+  monthsInput.readOnly = true;
+  labelEl.textContent = "مدة عقد التمويل التلقائية حتى التقاعد (بالأشهر)";
+
+  const retireTotalMonths = computeRetirementTotalMonths();
+  const currentTotalMonths = toTotalHijriMonths(BASE_HIJRI_YEAR, BASE_HIJRI_MONTH);
+
+  if (retireTotalMonths !== null) {
+    const autoMonths = Math.max(1, retireTotalMonths - currentTotalMonths);
+    if (forceUpdate || monthsInput.value.trim() === '' || monthsInput.readOnly) {
+      monthsInput.value = String(autoMonths);
+    }
+  }
+}
+
+function handleContractModeChange() {
+  const mode = getElement('contractExtensionMode').value;
+  const monthsInput = getElement('loanMonthsDuration');
+  if (mode === 'non_extended') {
+    syncAutomaticLoanMonths(true);
+  } else {
+    monthsInput.readOnly = false;
+    getElement('loanMonthsLabel').textContent = "مدة عقد التمويل الممتد (بالأشهر)";
+    monthsInput.focus();
+  }
+  saveInputsToLocalStorage();
+  executeFinancialAnalysis();
+}
+
 function toggleAmortizationTable() {
   const wrapper = getElement('amortizationWrapper');
   const btn = getElement('toggleAmortizationBtn');
@@ -730,6 +795,7 @@ function switchToInputView() {
 }
 
 function submitAndShowResults() {
+  syncAutomaticLoanMonths(false);
   const price = parseInputNumber(getElement('propValue').value);
   const salary = parseInputNumber(getElement('userSalary').value);
   const months = parseInputNumber(getElement('loanMonthsDuration').value);
@@ -759,6 +825,7 @@ function syncRankRetirementAge() {
   } else {
     ageInput.readOnly = false;
   }
+  syncAutomaticLoanMonths(false);
   saveInputsToLocalStorage();
   executeFinancialAnalysis();
 }
@@ -797,11 +864,14 @@ function setupMask(id) {
     let num = el.value.replace(/[^0-9.]/g, '');
     if (id === 'interestRateApr') {
       el.value = num;
-    } else if (['retireAgeInput', 'birthDay', 'birthMonth', 'birthYear', 'hireDay', 'hireMonth', 'hireYear'].includes(id)) {
+    } else if (['retireAgeInput', 'birthDay', 'birthMonth', 'birthYear', 'hireDay', 'hireMonth', 'hireYear', 'loanMonthsDuration'].includes(id)) {
       el.value = num.replace(/[^0-9]/g, '');
     } else {
       num = num.replace(/[^0-9]/g, '');
       el.value = num.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    }
+    if (['retireAgeInput', 'birthMonth', 'birthYear', 'hireMonth', 'hireYear'].includes(id)) {
+      syncAutomaticLoanMonths(false);
     }
     if (id === 'cashDown') {
       baseCashDownValue = parseInputNumber(el.value);
@@ -833,11 +903,11 @@ function saveInputsToLocalStorage() {
   fieldIds.forEach(id => {
     data[id] = getElement(id).value;
   });
-  localStorage.setItem('realEstatePlannerDataV8', JSON.stringify(data));
+  localStorage.setItem('realEstatePlannerDataV9', JSON.stringify(data));
 }
 
 function loadInputsFromLocalStorage() {
-  const saved = localStorage.getItem('realEstatePlannerDataV8');
+  const saved = localStorage.getItem('realEstatePlannerDataV9');
   if (saved) {
     try {
       const data = JSON.parse(saved);
@@ -846,15 +916,23 @@ function loadInputsFromLocalStorage() {
       });
       const rankVal = getElement('militaryRank').value;
       getElement('retireAgeInput').readOnly = (rankVal !== 'custom');
+      const modeVal = getElement('contractExtensionMode').value || 'non_extended';
+      getElement('contractExtensionMode').value = modeVal;
+      getElement('loanMonthsDuration').readOnly = (modeVal !== 'extended');
+      getElement('loanMonthsLabel').textContent = (modeVal === 'extended')
+        ? "مدة عقد التمويل الممتد (بالأشهر)"
+        : "مدة عقد التمويل التلقائية حتى التقاعد (بالأشهر)";
       baseCashDownValue = parseInputNumber(getElement('cashDown').value);
       executeFinancialAnalysis();
     } catch(e) {}
+  } else {
+    syncAutomaticLoanMonths(true);
   }
 }
 
 function clearSavedData() {
   if (confirm("هل ترغب في مسح المدخلات المحفوظة وتفريغ الحقول؟")) {
-    localStorage.removeItem('realEstatePlannerDataV8');
+    localStorage.removeItem('realEstatePlannerDataV9');
     location.reload();
   }
 }
@@ -866,6 +944,7 @@ function executeFinancialAnalysis() {
 
   const rankVal = getElement('militaryRank').value;
   const retireAgeYears = parseInputNumber(getElement('retireAgeInput').value) || 50;
+  const extensionMode = getElement('contractExtensionMode').value;
 
   const bDay = parseInputNumber(getElement('birthDay').value) || 1;
   const bMonth = Math.min(12, Math.max(1, parseInputNumber(getElement('birthMonth').value) || 1));
@@ -880,10 +959,9 @@ function executeFinancialAnalysis() {
   const down = parseInputNumber(getElement('cashDown').value);
   const salary = parseInputNumber(getElement('userSalary').value);
   const debts = parseInputNumber(getElement('userDebts').value);
-  const months = parseInputNumber(getElement('loanMonthsDuration').value);
   const apr = parseFloat(getElement('interestRateApr').value) / 100 || 0;
 
-  if (!price || !salary || !months || !bYear || !hYear) {
+  if (!bYear || !hYear) {
     return;
   }
 
@@ -895,6 +973,16 @@ function executeFinancialAnalysis() {
   const minServiceMonths = hireTotalMonths + (MIN_SERVICE_YEARS * 12);
   const retireTotalMonths = Math.max(ageRetirementMonths, minServiceMonths);
 
+  let months = parseInputNumber(getElement('loanMonthsDuration').value);
+  if (extensionMode === 'non_extended') {
+    months = Math.max(1, retireTotalMonths - currentTotalMonths);
+    getElement('loanMonthsDuration').value = String(months);
+  }
+
+  if (!price || !salary || !months) {
+    return;
+  }
+
   const retireMonthsLeft = retireTotalMonths - currentTotalMonths;
   const totalLoanMonths = Math.round(months);
   const loanEndTotalMonths = currentTotalMonths + totalLoanMonths;
@@ -903,9 +991,10 @@ function executeFinancialAnalysis() {
   const hijriOutput = formatHijriYearMonth(loanEndTotalMonths);
   const retireHijriOutput = formatHijriYearMonth(retireTotalMonths);
   const rankDisplay = getRankLabelText(rankVal, retireAgeYears);
+  const modeDisplay = extensionMode === 'extended' ? 'عقد ممتد (يدوي)' : 'غير ممتد (تلقائي حتى التقاعد)';
 
   getElement('inputSummaryBar').innerHTML =
-    `<strong>العقار:</strong> ${formatCurrency(price)} ريال &nbsp;|&nbsp; <strong>الدفعة:</strong> ${formatCurrency(down)} ريال &nbsp;|&nbsp; <strong>الرتبة:</strong> ${rankDisplay}`;
+    `<strong>العقار:</strong> ${formatCurrency(price)} ريال &nbsp;|&nbsp; <strong>المدة:</strong> ${totalLoanMonths} شهر (${modeDisplay}) &nbsp;|&nbsp; <strong>الرتبة:</strong> ${rankDisplay}`;
 
   const principal = price - down;
   const totalInterest = principal * apr * (months / 12);
@@ -944,7 +1033,7 @@ function executeFinancialAnalysis() {
   getElement('rmRankAge').textContent = rankDisplay;
   getElement('rmRetireTime').textContent = retireTimeLabel;
   getElement('rmRetireDate').textContent = retireHijriOutput;
-  getElement('rmLoanTime').textContent = `${Math.floor(totalLoanMonths / 12)} سنة و ${totalLoanMonths % 12} أشهر`;
+  getElement('rmLoanTime').textContent = `${Math.floor(totalLoanMonths / 12)} سنة و ${totalLoanMonths % 12} أشهر (${totalLoanMonths} شهر)`;
 
   const rmStatusEl = getElement('rmStatus');
   const retireAlertEl = getElement('retireAlertBox');
@@ -974,9 +1063,9 @@ function executeFinancialAnalysis() {
     const isCritical = dsrAtRetirement > 65 || overlapMonths > 60;
     const severityClass = isCritical ? 'crit' : 'warn';
 
-    overlapSummaryText = `نعم — يتجاوز تاريخ التقاعد بـ ${overlapMonths} شهر (تقاعد ${rankDisplay} في ${retireHijriOutput}، نهاية القسط ${hijriOutput})`;
+    overlapSummaryText = `ينتهي بعد التقاعد بـ ${overlapMonths} شهر (تقاعد ${rankDisplay} في ${retireHijriOutput}، نهاية القسط ${hijriOutput})`;
 
-    rmStatusEl.textContent = `نعم، يتجاوز بـ ${overlapMonths} شهر ${isCritical ? '🔴' : '⚠️'}`;
+    rmStatusEl.textContent = `بعد التقاعد بـ ${overlapMonths} شهر ${isCritical ? '🔴' : '⚠️'}`;
     rmStatusEl.className = isCritical ? "badge badge-red" : "badge badge-orange";
 
     hijriCardEl.classList.add(isCritical ? 'alert-border-crit' : 'alert-border-warn');
@@ -985,19 +1074,18 @@ function executeFinancialAnalysis() {
     retireAlertEl.classList.add(severityClass);
     retireAlertEl.innerHTML = `
       <div class="retire-alert-title">
-        <span>${isCritical ? '🚨 تنبيه خطر: القسط يتجاوز تاريخ التقاعد بوضوح' : '⚠️ تنبيه: القسط يتجاوز تاريخ التقاعد'}</span>
-        <span class="retire-alert-pill">تجاوز +${overlapMonths} شهر</span>
+        <span>${isCritical ? '🚨 القسط ينتهي بعد التقاعد بوضوح' : '⚠️ القسط ينتهي بعد التقاعد'}</span>
+        <span class="retire-alert-pill">بعد التقاعد +${overlapMonths} شهر</span>
       </div>
       <div>
         بناءً على رتبة <strong>${rankDisplay}</strong>، موعد التقاعد المتوقع هو <strong>${retireHijriOutput}</strong>، بينما ينتهي سداد القسط في <strong>${hijriOutput}</strong>، أي أن العقد يتجاوز تاريخ التقاعد بمقدار <strong>${durationText}</strong>.
         سيستمر خصم قسط قدره <strong>${formatCurrency(monthlyInstallment)} ريال</strong> شهرياً بعد التقاعد (ما يمثل <strong>${dsrAtRetirement.toFixed(0)}%</strong> من معاش تقاعدي تقديري 70%، بإجمالي <strong>${formatCurrency(remainingDebtAfterRetire)} ريال</strong>).
       </div>
     `;
-  } else {
-    const aheadMonths = Math.abs(overlapMonths);
-    overlapSummaryText = `لا — لا يتجاوز تاريخ التقاعد (ينتهي قبل التقاعد بـ ${aheadMonths} شهر)`;
+  } else if (overlapMonths === 0) {
+    overlapSummaryText = `ينتهي مع التقاعد في نفس الشهر (${hijriOutput} = تقاعد ${rankDisplay} في ${retireHijriOutput})`;
 
-    rmStatusEl.textContent = `لا، ينتهي قبل التقاعد بـ ${aheadMonths} شهر 🟢`;
+    rmStatusEl.textContent = `ينتهي مع التقاعد (${hijriOutput}) 🟢`;
     rmStatusEl.className = "badge badge-green";
 
     hijriCardEl.classList.add('alert-border-ok');
@@ -1006,11 +1094,31 @@ function executeFinancialAnalysis() {
     retireAlertEl.classList.add('ok');
     retireAlertEl.innerHTML = `
       <div class="retire-alert-title">
-        <span>🟢 آمن زمنياً: القسط لا يتجاوز تاريخ التقاعد</span>
-        <span class="retire-alert-pill">ينتهي قبل التقاعد بـ ${aheadMonths} شهر</span>
+        <span>🟢 متطابق زمنياً: القسط ينتهي مع التقاعد</span>
+        <span class="retire-alert-pill">ينتهي مع التقاعد</span>
       </div>
       <div>
-        ينتهي سداد الأقساط في <strong>${hijriOutput}</strong> قبل موعد التقاعد المتوقع لرتبة <strong>${rankDisplay}</strong> في <strong>${retireHijriOutput}</strong>.
+        ينتهي سداد الأقساط في <strong>${hijriOutput}</strong> بالتزامن مع موعد التقاعد المتوقع لرتبة <strong>${rankDisplay}</strong> في <strong>${retireHijriOutput}</strong> دون أي امتداد بعد التقاعد.
+      </div>
+    `;
+  } else {
+    const aheadMonths = Math.abs(overlapMonths);
+    overlapSummaryText = `ينتهي قبل التقاعد بـ ${aheadMonths} شهر (نهاية القسط ${hijriOutput} مقابل تقاعد ${retireHijriOutput})`;
+
+    rmStatusEl.textContent = `قبل التقاعد بـ ${aheadMonths} شهر 🟢`;
+    rmStatusEl.className = "badge badge-green";
+
+    hijriCardEl.classList.add('alert-border-ok');
+    hijriTextEl.style.color = "var(--color-success)";
+
+    retireAlertEl.classList.add('ok');
+    retireAlertEl.innerHTML = `
+      <div class="retire-alert-title">
+        <span>🟢 آمن زمنياً: القسط ينتهي قبل التقاعد</span>
+        <span class="retire-alert-pill">قبل التقاعد بـ ${aheadMonths} شهر</span>
+      </div>
+      <div>
+        ينتهي سداد الأقساط في <strong>${hijriOutput}</strong> قبل موعد التقاعد المتوقع لرتبة <strong>${rankDisplay}</strong> في <strong>${retireHijriOutput}</strong> بـ <strong>${aheadMonths} شهر</strong>.
       </div>
     `;
   }
@@ -1034,15 +1142,19 @@ function executeFinancialAnalysis() {
   }
   else if (overlapMonths > 0 && dsrAtRetirement > 65) {
     box.className = "status-banner status-danger";
-    textResult = `قرار حرج (تجاوز التقاعد بـ ${overlapMonths} شهر): رغم أن عبء الدين ضمن الطبيعي (${dsrPercentage.toFixed(1)}% أقل من 35%)، إلا أن القسط يمتد لما بعد التقاعد (${retireHijriOutput}) وسيستنزف نحو ${dsrAtRetirement.toFixed(0)}% من المعاش التقديري!`;
+    textResult = `قرار حرج (ينتهي بعد التقاعد بـ ${overlapMonths} شهر): رغم أن عبء الدين ضمن الطبيعي (${dsrPercentage.toFixed(1)}% أقل من 35%)، إلا أن القسط يمتد لما بعد التقاعد (${retireHijriOutput}) وسيستنزف نحو ${dsrAtRetirement.toFixed(0)}% من المعاش التقديري!`;
   }
   else if (overlapMonths > 0) {
     box.className = "status-banner status-warning";
-    textResult = `⚠️ عبء الدين طبيعي (${dsrPercentage.toFixed(1)}% أقل من 35%)، لكن انتبه لتجاوز الأقساط تاريخ التقاعد بـ ${overlapMonths} شهر (ينتهي ${hijriOutput} مقابل تقاعد ${retireHijriOutput}).`;
+    textResult = `⚠️ عبء الدين طبيعي (${dsrPercentage.toFixed(1)}% أقل من 35%)، لكن القسط ينتهي بعد التقاعد بـ ${overlapMonths} شهر (نهاية القسط ${hijriOutput} مقابل تقاعد ${retireHijriOutput}).`;
+  }
+  else if (overlapMonths === 0) {
+    box.className = "status-banner status-safe";
+    textResult = `🟢 قرار معتمد وطبيعي: عبء الدين ضمن النطاق الطبيعي (${dsrPercentage.toFixed(1)}% أقل من 35%)، والقسط ينتهي مع التقاعد في ${retireHijriOutput}.`;
   }
   else {
     box.className = "status-banner status-safe";
-    textResult = `🟢 قرار معتمد وطبيعي: عبء الدين ضمن النطاق الطبيعي (${dsrPercentage.toFixed(1)}% أقل من 35%)، والقسط ينتهي بالكامل قبل تاريخ التقاعد (${retireHijriOutput}).`;
+    textResult = `🟢 قرار معتمد وطبيعي: عبء الدين ضمن النطاق الطبيعي (${dsrPercentage.toFixed(1)}% أقل من 35%)، والقسط ينتهي قبل تاريخ التقاعد (${retireHijriOutput}) بـ ${Math.abs(overlapMonths)} شهر.`;
   }
 
   box.innerHTML = `<strong>${textResult}</strong>`;
@@ -1054,6 +1166,7 @@ function executeFinancialAnalysis() {
     inst: formatCurrency(monthlyInstallment) + " ريال",
     cash: formatCurrency(netCashRemaining) + " ريال",
     rankInfo: rankDisplay,
+    contractMode: `${modeDisplay} (${totalLoanMonths} شهر)`,
     birthHijri: `${String(bDay).padStart(2, '0')}/${String(bMonth).padStart(2, '0')}/${bYear} هـ`,
     hireHijri: `${String(hDay).padStart(2, '0')}/${String(hMonth).padStart(2, '0')}/${hYear} هـ`,
     retireDate: retireHijriOutput,
@@ -1085,12 +1198,13 @@ ${cleanExportData.verdict}
 المؤشرات الأساسية والتقاعد:
 - القسط الشهري الجديد: ${cleanExportData.inst}
 - الفائض المالي المعيشي المتبقي: ${cleanExportData.cash}
+- نوع مدة العقد: ${cleanExportData.contractMode}
 - الرتبة وسن التقاعد: ${cleanExportData.rankInfo}
 - تاريخ الميلاد الهجري: ${cleanExportData.birthHijri}
 - تاريخ الالتحاق الهجري: ${cleanExportData.hireHijri}
 - التاريخ الهجري المتوقع للتقاعد: ${cleanExportData.retireDate}
 - تاريخ انتهاء القسط الهجري: ${cleanExportData.hijri}
-- هل يتجاوز القسط تاريخ التقاعد؟ ${cleanExportData.overlapInfo}
+- علاقة نهاية القسط بتاريخ التقاعد: ${cleanExportData.overlapInfo}
 
 تفاصيل وهيكلة التمويل الكلية:
 - أصل التمويل العقاري المطلوب: ${cleanExportData.pnc}
